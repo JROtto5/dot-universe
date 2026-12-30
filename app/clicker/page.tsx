@@ -882,7 +882,7 @@ function calculatePrestigeMultiplier(prestigePoints: number, state?: GameState):
 // ============= MAIN COMPONENT =============
 
 export default function DotClicker() {
-  const { user, loading } = useAuth()
+  const { user, loading, isGuest } = useAuth()
   const router = useRouter()
   const [gameState, setGameState] = useState<GameState | null>(null)
   const [clickEffects, setClickEffects] = useState<Array<{id: number, x: number, y: number, value: string, color: string}>>([])
@@ -918,16 +918,18 @@ export default function DotClicker() {
 
   // Initialize game - Load from cloud first, then local
   useEffect(() => {
-    if (!loading && !user) {
+    if (loading) return
+    if (!user && !isGuest) {
       router.push('/login')
       return
     }
 
-    if (!user) return
-
     const initializeGame = async () => {
       // Try to load from cloud first
-      const cloudResult = await clickerSyncService.loadFromCloud(user.id)
+      // Guests play from localStorage only; no cloud reads or writes
+      const cloudResult = user
+        ? await clickerSyncService.loadFromCloud(user.id)
+        : { success: false as const, data: undefined, message: 'guest' }
 
       let mergedState: GameState
       let lastSaveTime: number = Date.now()
@@ -1036,6 +1038,7 @@ export default function DotClicker() {
 
       // Load cross-game synergy from unified service
       try {
+        if (!user) throw new Error('guest: use local synergy')
         const synergy = await clickerSyncService.getSlayerSynergy(user.id)
         const bonuses = crossGameSynergy.calculateBonuses()
 
@@ -1068,7 +1071,7 @@ export default function DotClicker() {
     }
 
     initializeGame()
-  }, [user, loading, router])
+  }, [user, loading, isGuest, router])
 
   // Initialize daily challenges and cloud sync indicator
   useEffect(() => {
@@ -1245,8 +1248,15 @@ export default function DotClicker() {
 
   // Handle manual save button click
   const handleManualSave = useCallback(() => {
+    if (!user) {
+      // Guests: save to this device only
+      saveGameLocal()
+      setNotification('Saved on this device. Sign in to save to the cloud.')
+      setTimeout(() => setNotification(null), 3000)
+      return
+    }
     saveGameCloud(true)
-  }, [saveGameCloud])
+  }, [saveGameCloud, saveGameLocal, user])
 
   // Game loop
   useEffect(() => {
@@ -1883,9 +1893,9 @@ export default function DotClicker() {
               saveGameLocal()
               await saveGameCloud(false)
             }
-            router.push('/hub')
+            router.push(user ? '/hub' : '/')
           }}
-        >← Hub</button>
+        >{user ? '← Hub' : '← Home'}</button>
         <div className="title">
           <span className="dot-icon">●</span> DOT CLICKER
           {frenzyMode && <span className="frenzy-badge">🔥 FRENZY {frenzyTimer}s</span>}
@@ -1905,11 +1915,17 @@ export default function DotClicker() {
             {musicMuted ? '🔇' : '🎵'}
           </button>
           <span className="prestige-display">⭐ {gameState.prestigePoints}</span>
-          <span className={`cloud-sync-indicator ${cloudSyncStatus}`}>
-            {cloudSyncStatus === 'saved' && 'Cloud Saved \u2713'}
-            {cloudSyncStatus === 'syncing' && 'Syncing...'}
-            {cloudSyncStatus === 'local_only' && 'Local Only'}
-          </span>
+          {isGuest ? (
+            <a href="/login" className="cloud-sync-indicator local_only" title="Guest progress is saved on this device only">
+              Guest: sign in to sync
+            </a>
+          ) : (
+            <span className={`cloud-sync-indicator ${cloudSyncStatus}`}>
+              {cloudSyncStatus === 'saved' && 'Cloud Saved \u2713'}
+              {cloudSyncStatus === 'syncing' && 'Syncing...'}
+              {cloudSyncStatus === 'local_only' && 'Local Only'}
+            </span>
+          )}
         </div>
       </header>
 

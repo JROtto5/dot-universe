@@ -23,7 +23,7 @@ const GameWrapper = dynamic(() => import('../../lib/game/GameWrapper'), {
 })
 
 export default function Home() {
-  const { user, loading } = useAuth()
+  const { user, loading, isGuest } = useAuth()
   const router = useRouter()
 
   // All hooks must be at the top before any conditional returns
@@ -71,12 +71,12 @@ export default function Home() {
     } catch { /* prestige system not initialized yet */ }
   }, [])
 
-  // Redirect to login if not authenticated
+  // Redirect to login unless signed in or playing as a guest
   useEffect(() => {
-    if (!loading && !user) {
+    if (!loading && !user && !isGuest) {
       router.push('/login')
     }
-  }, [user, loading, router])
+  }, [user, loading, isGuest, router])
 
   useEffect(() => {
     // Listen for game events
@@ -135,8 +135,8 @@ export default function Home() {
     )
   }
 
-  // Don't render game if not authenticated
-  if (!user) {
+  // Don't render game if not signed in and not a guest
+  if (!user && !isGuest) {
     return null
   }
 
@@ -176,7 +176,13 @@ export default function Home() {
 
       <div id="hud">
         {/* Hub Button */}
-        <Link href="/hub" id="hub-btn">← Hub</Link>
+        <Link href={user ? '/hub' : '/'} id="hub-btn">{user ? '← Hub' : '← Home'}</Link>
+
+        {isGuest && (
+          <Link href="/login" id="guest-badge" title="Guest progress is saved on this device only">
+            Guest · <span>Sign in to save to the cloud &amp; join leaderboards</span>
+          </Link>
+        )}
 
         {/* Prestige Badge */}
         {prestigeLevel > 0 && (

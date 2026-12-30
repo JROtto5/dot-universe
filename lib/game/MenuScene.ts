@@ -2,6 +2,7 @@ import * as Phaser from 'phaser'
 import { SaveManager } from '../supabase/SaveManager'
 import { LeaderboardService } from '../supabase/LeaderboardService'
 import { SaveData, LeaderboardEntry } from '../supabase/client'
+import { GUEST_USER_ID } from '../guest/guestMode'
 import { endlessMode } from './EndlessMode'
 import { challengeModes, CHALLENGE_MODES, ChallengeMode } from './ChallengeModes'
 // CONVERGENCE UPDATE
@@ -162,6 +163,10 @@ export default class MenuScene extends Phaser.Scene {
     if (currentUser) {
       this.userId = currentUser.id
       this.playerName = currentUser.displayName || 'Player'
+    } else if (this.registry.get('isGuest')) {
+      // Guest save slots are read from localStorage by SaveManager
+      this.userId = GUEST_USER_ID
+      this.playerName = 'Guest'
     }
 
     // Check challenge mode unlocks

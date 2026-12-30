@@ -2,6 +2,23 @@ import { supabase, SlayerSave } from './client'
 import Player from '../game/Player'
 import { ShopManager } from '../game/ShopSystem'
 import { SkillTreeManager } from '../game/SkillTree'
+import { GUEST_USER_ID } from '../guest/guestMode'
+
+const GUEST_SAVES_KEY = 'dotslayer_guest_saves'
+
+/** Guest save slots live in localStorage only; they never touch Supabase. */
+const guestStore = {
+  readAll(): Record<string, SlayerSave> {
+    try {
+      return JSON.parse(localStorage.getItem(GUEST_SAVES_KEY) || '{}') || {}
+    } catch {
+      return {}
+    }
+  },
+  writeAll(saves: Record<string, SlayerSave>) {
+    localStorage.setItem(GUEST_SAVES_KEY, JSON.stringify(saves))
+  },
+}
 
 export class SaveManager {
   private static instance: SaveManager
@@ -50,6 +67,13 @@ export class SaveManager {
         run_stats: runStats || {}
       }
 
+      if (userId === GUEST_USER_ID) {
+        const saves = guestStore.readAll()
+        saves[String(saveSlot)] = { ...(saveData as SlayerSave), updated_at: new Date().toISOString() }
+        guestStore.writeAll(saves)
+        return { success: true, message: `Game saved to slot ${saveSlot} on this device!` }
+      }
+
       // Upsert - insert or update based on user_id + save_slot
       const { error } = await supabase
         .from('slayer_saves')
@@ -77,6 +101,12 @@ export class SaveManager {
     userId: string,
     saveSlot: number
   ): Promise<{ success: boolean; data?: SlayerSave; message: string }> {
+    if (userId === GUEST_USER_ID) {
+      const data = guestStore.readAll()[String(saveSlot)]
+      return data
+        ? { success: true, data, message: `Game loaded from slot ${saveSlot}!` }
+        : { success: false, message: `No save found in slot ${saveSlot}` }
+    }
     try {
       const { data, error } = await supabase
         .from('slayer_saves')
@@ -118,6 +148,9 @@ export class SaveManager {
 
   // List all saves for a user
   async listSaves(userId: string): Promise<SlayerSave[]> {
+    if (userId === GUEST_USER_ID) {
+      return Object.values(guestStore.readAll()).sort((a, b) => a.save_slot - b.save_slot)
+    }
     try {
       const { data, error } = await supabase
         .from('slayer_saves')
@@ -138,6 +171,12 @@ export class SaveManager {
     userId: string,
     saveSlot: number
   ): Promise<{ success: boolean; message: string }> {
+    if (userId === GUEST_USER_ID) {
+      const saves = guestStore.readAll()
+      delete saves[String(saveSlot)]
+      guestStore.writeAll(saves)
+      return { success: true, message: `Save slot ${saveSlot} deleted!` }
+    }
     try {
       const { error } = await supabase
         .from('slayer_saves')
@@ -165,6 +204,15 @@ export class SaveManager {
     userId: string,
     saveSlot: number
   ): Promise<{ success: boolean; message: string }> {
+    if (userId === GUEST_USER_ID) {
+      const saves = guestStore.readAll()
+      const save = saves[String(saveSlot)]
+      if (save) {
+        saves[String(saveSlot)] = { ...save, is_alive: false }
+        guestStore.writeAll(saves)
+      }
+      return { success: true, message: `Save slot ${saveSlot} marked as dead` }
+    }
     try {
       const { error } = await supabase
         .from('slayer_saves')

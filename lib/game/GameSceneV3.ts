@@ -18,6 +18,7 @@ import { AchievementManager, GameStats as AchievementStats } from './Achievement
 import { getDailyChallengeManager } from './DailyChallenges'
 import { slayerStatsService, RunStats } from '../supabase/SlayerStatsService'
 import { dailyChallengeService } from '../supabase/DailyChallengeService'
+import { GUEST_USER_ID } from '../guest/guestMode'
 // NEW SYSTEMS - Making the game awesome!
 import { VisualEffects } from './VisualEffects'
 import { FloorThemeRenderer, getThemeForFloor } from './FloorThemes'
@@ -151,7 +152,10 @@ export default class GameSceneV3 extends Phaser.Scene {
   private treasureGoblin: Phaser.GameObjects.Arc | null = null
   private treasureGoblinTimer: Phaser.Time.TimerEvent | null = null
 
-  private currentUserId: string | null = null
+  private currentUserId: string | null = null // Signed-in Supabase user; null for guests
+  private isGuest = false
+  // Who owns the save slots: the signed-in user, or GUEST_USER_ID (localStorage only)
+  private saveOwnerId: string | null = null
   private currentPlayerName: string = 'Player'
   private currentSaveSlot: number | null = null
 
@@ -441,12 +445,18 @@ export default class GameSceneV3 extends Phaser.Scene {
       // Set user ID on tracking systems for cloud sync
       getDailyChallengeManager().setUserId(currentUser.id)
       this.achievementManager.setUserId(currentUser.id)
+    } else {
+      this.currentUserId = null
     }
+    this.isGuest = !currentUser && !!this.registry.get('isGuest')
+    if (this.isGuest) this.currentPlayerName = 'Guest'
+    this.saveOwnerId = this.currentUserId ?? (this.isGuest ? GUEST_USER_ID : null)
 
     // Check if we're loading a saved game
     const loadSaveData = this.registry.get('loadSaveData')
     if (loadSaveData) {
-      this.currentUserId = loadSaveData.user_id
+      this.saveOwnerId = loadSaveData.user_id
+      if (loadSaveData.user_id !== GUEST_USER_ID) this.currentUserId = loadSaveData.user_id
       this.currentSaveSlot = loadSaveData.save_slot
       this.saveManager.applySaveData(loadSaveData, this.player, this.shopManager)
 
@@ -3652,14 +3662,14 @@ export default class GameSceneV3 extends Phaser.Scene {
         const saveSlot = this.currentSaveSlot || 1
         this.currentSaveSlot = saveSlot // Track it for future saves
 
-        // Check if user is authenticated
-        if (!this.currentUserId) {
+        // Signed-in users save to the cloud, guests to this device
+        if (!this.saveOwnerId) {
           saveLabel.setText('❌ Not logged in')
           return
         }
 
         const result = await this.saveManager.saveGame(
-          this.currentUserId,
+          this.saveOwnerId,
           saveSlot,
           this.player,
           this.floorManager.getCurrentFloorNumber(),
@@ -3864,8 +3874,8 @@ export default class GameSceneV3 extends Phaser.Scene {
 
   // Auto-save system
   private setupAutoSave() {
-    // Only auto-save if user is logged in and has a save slot
-    if (!this.currentUserId) return
+    // Only auto-save if there is a save owner (signed-in user or local guest)
+    if (!this.saveOwnerId) return
 
     // Auto-save every 60 seconds
     this.autoSaveTimer = this.time.addEvent({
@@ -3879,7 +3889,7 @@ export default class GameSceneV3 extends Phaser.Scene {
 
   private async performAutoSave() {
     // Don't auto-save if paused, dead, or no user
-    if (this.isPaused || this.player.isDead() || !this.currentUserId) return
+    if (this.isPaused || this.player.isDead() || !this.saveOwnerId) return
 
     // Don't save too frequently
     const now = Date.now()
@@ -3890,7 +3900,7 @@ export default class GameSceneV3 extends Phaser.Scene {
 
     try {
       const result = await this.saveManager.saveGame(
-        this.currentUserId,
+        this.saveOwnerId,
         saveSlot,
         this.player,
         this.floorManager.getCurrentFloorNumber(),
@@ -3931,11 +3941,11 @@ export default class GameSceneV3 extends Phaser.Scene {
     }
 
     // Perform a final save if player is alive and we have user info
-    if (this.player && !this.player.isDead() && this.currentUserId) {
+    if (this.player && !this.player.isDead() && this.saveOwnerId) {
       try {
         const saveSlot = this.currentSaveSlot || 1
         await this.saveManager.saveGame(
-          this.currentUserId,
+          this.saveOwnerId,
           saveSlot,
           this.player,
           this.floorManager.getCurrentFloorNumber(),
@@ -5608,8 +5618,8 @@ export default class GameSceneV3 extends Phaser.Scene {
   // Show unified game over screen with modern dark UI
   private async showLeaderboardPrompt(victory: boolean) {
     // Mark save as dead if playing from a save slot
-    if (this.currentSaveSlot !== null && this.currentUserId) {
-      await this.saveManager.markSaveDead(this.currentUserId, this.currentSaveSlot)
+    if (this.currentSaveSlot !== null && this.saveOwnerId) {
+      await this.saveManager.markSaveDead(this.saveOwnerId, this.currentSaveSlot)
     }
 
     const screenWidth = this.scale.width
@@ -5677,6 +5687,20 @@ export default class GameSceneV3 extends Phaser.Scene {
       strokeThickness: 6
     }).setOrigin(0.5)
     gameOverContainer.add(title)
+
+    // Guests: explain why this run isn't on the leaderboard and how to fix that
+    if (!this.currentUserId) {
+      const upsell = this.add.text(centerX, centerY + panelHeight / 2 + 18,
+        'Guest run: not on the leaderboard. Tap here to sign in and save to the cloud.', {
+          fontSize: screenWidth < 500 ? '12px' : '14px',
+          color: '#00d9ff',
+          fontFamily: 'Arial, sans-serif',
+          align: 'center',
+          wordWrap: { width: Math.min(520, screenWidth - 30) },
+        }).setOrigin(0.5).setInteractive({ useHandCursor: true })
+      upsell.on('pointerdown', () => { window.location.href = '/login' })
+      gameOverContainer.add(upsell)
+    }
 
     // Pulsing title glow
     this.tweens.add({
@@ -5901,18 +5925,18 @@ export default class GameSceneV3 extends Phaser.Scene {
       })
     })
 
-    // Submit score to leaderboard in background
-    const userId = this.currentUserId || 'anonymous'
-    const displayName = this.currentPlayerName || 'Player'
-
-    this.leaderboardService.submitScore(
-      userId,
-      displayName,
-      score,
-      this.runStats.stagesCompleted,
-      this.runStats.totalKills,
-      timePlayed
-    ).catch(err => console.error('Leaderboard submit error:', err))
+    // Submit score to leaderboard in background (signed-in players only;
+    // guests and signed-out sessions never write to Supabase)
+    if (this.currentUserId) {
+      this.leaderboardService.submitScore(
+        this.currentUserId,
+        this.currentPlayerName || 'Player',
+        score,
+        this.runStats.stagesCompleted,
+        this.runStats.totalKills,
+        timePlayed
+      ).catch(err => console.error('Leaderboard submit error:', err))
+    }
 
     // Sync stats to Supabase if logged in
     if (this.currentUserId) {

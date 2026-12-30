@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '../lib/context/AuthContext'
 
 export default function Home() {
-  const { user, loading } = useAuth()
+  const { user, loading, startGuest } = useAuth()
   const router = useRouter()
   const [mounted, setMounted] = useState(false)
 
@@ -20,6 +20,8 @@ export default function Home() {
   }, [user, loading, router])
 
   const handleNav = (path: string) => {
+    // No account needed to play: visitors who aren't signed in start as guests
+    if (!user && (path === '/slayer' || path === '/clicker')) startGuest()
     router.push(path)
   }
 
@@ -136,7 +138,7 @@ export default function Home() {
           ) : (
             <>
               <button
-                onClick={() => handleNav('/login')}
+                onClick={() => handleNav('/slayer')}
                 style={{
                   padding: '18px 45px',
                   fontSize: '1.1rem',
@@ -171,6 +173,11 @@ export default function Home() {
             </>
           )}
         </div>
+        {!user && (
+          <p style={{ color: '#777', fontSize: '0.9rem', margin: '-35px 0 35px 0' }}>
+            No account needed. Sign in any time for cloud saves and leaderboards.
+          </p>
+        )}
 
         {/* Quick Stats */}
         <div style={{
