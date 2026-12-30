@@ -4,6 +4,7 @@ Two browser games that share one account and feed into each other: **DotSlayer**
 
 [![▶ Play](https://img.shields.io/badge/%E2%96%B6%20Play-dotslayer.live-00d9ff?style=for-the-badge)](https://www.dotslayer.live)
 
+[![CI](https://github.com/JROtto5/dot-universe/actions/workflows/ci.yml/badge.svg)](https://github.com/JROtto5/dot-universe/actions/workflows/ci.yml)
 ![Next.js 14](https://img.shields.io/badge/Next.js-14-black?style=flat-square&logo=next.js)
 ![Phaser 3](https://img.shields.io/badge/Phaser-3-8a2be2?style=flat-square)
 ![Supabase](https://img.shields.io/badge/Supabase-Auth%20%7C%20Postgres-3ecf8e?style=flat-square&logo=supabase)
