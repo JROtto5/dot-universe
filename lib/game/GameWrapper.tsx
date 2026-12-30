@@ -9,7 +9,7 @@ import { AudioManager } from './AudioManager'
 
 export default function GameWrapper() {
   const gameRef = useRef<Phaser.Game | null>(null)
-  const { user } = useAuth()
+  const { user, isGuest } = useAuth()
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -36,6 +36,12 @@ export default function GameWrapper() {
 
     gameRef.current = new Phaser.Game(config)
 
+    // Handle for local playtest scripts. Only set in dev or when a local build
+    // opts in with NEXT_PUBLIC_DEBUG_HOOK=1; deployed builds never set it.
+    if (process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_DEBUG_HOOK === '1') {
+      (window as any).__dotGame = gameRef.current
+    }
+
     // Pass user data to Phaser game registry
     if (user && gameRef.current) {
       gameRef.current.registry.set('currentUser', {
@@ -43,6 +49,9 @@ export default function GameWrapper() {
         email: user.email,
         displayName: user.user_metadata?.full_name || user.email?.split('@')[0] || 'Player'
       })
+    } else if (isGuest && gameRef.current) {
+      // Guests keep progress on this device only; scenes skip every cloud write.
+      gameRef.current.registry.set('isGuest', true)
     }
 
     return () => {
@@ -64,7 +73,7 @@ export default function GameWrapper() {
         gameRef.current.destroy(true)
       }
     }
-  }, [user])
+  }, [user, isGuest])
 
   return null
 }

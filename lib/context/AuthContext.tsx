@@ -3,11 +3,15 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { authService, User } from '../supabase/auth'
 import type { Session } from '@supabase/supabase-js'
+import { readGuestFlag, writeGuestFlag } from '../guest/guestMode'
 
 interface AuthContextType {
   user: User | null
   session: Session | null
   loading: boolean
+  /** True when nobody is signed in and the visitor chose to play as a guest. */
+  isGuest: boolean
+  startGuest: () => void
   signInWithGoogle: () => Promise<void>
   signInWithEmail: (email: string, password: string) => Promise<{ error: any }>
   signUpWithEmail: (email: string, password: string) => Promise<{ error: any }>
@@ -20,6 +24,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  const [guestFlag, setGuestFlag] = useState(false)
+
+  useEffect(() => {
+    setGuestFlag(readGuestFlag())
+  }, [])
+
+  // A real sign-in ends guest mode.
+  useEffect(() => {
+    if (user) {
+      writeGuestFlag(false)
+      setGuestFlag(false)
+    }
+  }, [user])
+
+  const startGuest = () => {
+    writeGuestFlag(true)
+    setGuestFlag(true)
+  }
+
+  const isGuest = !user && guestFlag
 
   useEffect(() => {
     // Check active sessions
@@ -87,6 +111,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       session,
       loading,
+      isGuest,
+      startGuest,
       signInWithGoogle,
       signInWithEmail,
       signUpWithEmail,

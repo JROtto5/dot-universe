@@ -64,6 +64,33 @@ canvas {
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), 0 0 30px rgba(0, 217, 255, 0.2);
 }
 
+/* Guest-mode badge (shown under the Home button when not signed in) */
+#guest-badge {
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 4px 12px;
+  border-radius: 12px;
+  background: rgba(13, 17, 23, 0.85);
+  border: 1px solid rgba(243, 156, 18, 0.45);
+  color: #f39c12;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  pointer-events: auto;
+  z-index: 100;
+}
+
+#guest-badge span {
+  color: #00d9ff;
+  font-weight: 600;
+}
+
 /* Stats Display */
 #stats {
   position: absolute;

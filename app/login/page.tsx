@@ -5,7 +5,7 @@ import { useAuth } from '../../lib/context/AuthContext'
 import { useRouter } from 'next/navigation'
 
 export default function LoginPage() {
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail, user, loading } = useAuth()
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, user, loading, startGuest } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [isSignUp, setIsSignUp] = useState(false)
@@ -303,6 +303,28 @@ export default function LoginPage() {
           >
             {isSignUp ? 'Sign In' : 'Sign Up'}
           </button>
+        </p>
+
+        {/* Guest play: no account needed */}
+        <button
+          onClick={() => { startGuest(); router.push('/slayer') }}
+          style={{
+            width: '100%',
+            marginTop: '20px',
+            padding: '14px',
+            background: 'transparent',
+            border: '1px solid rgba(243, 156, 18, 0.5)',
+            borderRadius: '12px',
+            color: '#f39c12',
+            fontSize: '1rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          Play as guest
+        </button>
+        <p style={{ textAlign: 'center', margin: '8px 0 0 0', color: '#667', fontSize: '0.8rem' }}>
+          Progress stays on this device. Sign in any time for cloud saves and leaderboards.
         </p>
 
         {/* Stats */}
