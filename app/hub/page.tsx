@@ -545,7 +545,7 @@ export default function GameHub() {
           </div>
 
           <h2 style={{ fontSize: '1.8rem', fontWeight: 800, marginBottom: '6px', letterSpacing: '3px', color: '#ff6b00', textAlign: 'center' }}>DOT SLAYER</h2>
-          <p style={{ fontSize: '0.95rem', color: '#667', marginBottom: '20px', textAlign: 'center' }}>100 Floors of Chaos</p>
+          <p style={{ fontSize: '0.95rem', color: '#667', marginBottom: '20px', textAlign: 'center' }}>150 Floors of Chaos</p>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '25px' }}>
             {['🎮 Roguelike Action', '🏆 Leaderboards', '⚡ Skill Trees', '👹 Epic Bosses'].map(f => (

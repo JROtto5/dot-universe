@@ -55,7 +55,7 @@ const ACHIEVEMENT_LIST: Omit<Achievement, 'unlocked' | 'unlockedAt'>[] = [
   { id: 'first_kill', name: 'First Blood', description: 'Kill your first enemy', icon: '🗡️', game: 'slayer', rarity: 'common' },
   { id: 'floor_10', name: 'Getting Started', description: 'Reach floor 10', icon: '🏃', game: 'slayer', rarity: 'common' },
   { id: 'floor_50', name: 'Halfway There', description: 'Reach floor 50', icon: '🏔️', game: 'slayer', rarity: 'uncommon' },
-  { id: 'floor_100', name: 'Tower Conqueror', description: 'Complete all 100 floors', icon: '🏆', game: 'slayer', rarity: 'legendary' },
+  { id: 'floor_100', name: 'Tower Conqueror', description: 'Clear floor 100', icon: '🏆', game: 'slayer', rarity: 'legendary' },
   { id: 'boss_10', name: 'Boss Hunter', description: 'Defeat 10 bosses', icon: '👹', game: 'slayer', rarity: 'uncommon' },
   { id: 'boss_50', name: 'Boss Slayer', description: 'Defeat 50 bosses', icon: '☠️', game: 'slayer', rarity: 'rare' },
   { id: 'combo_50', name: 'Combo Starter', description: 'Reach 50x combo', icon: '🔥', game: 'slayer', rarity: 'common' },

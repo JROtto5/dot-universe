@@ -14,7 +14,7 @@ const GameWrapper = dynamic(() => import('../../lib/game/GameWrapper'), {
   loading: () => (
     <div id="loading">
       <div className="loading-title">DOT SLAYER</div>
-      <div className="loading-subtitle">100 Floors Challenge</div>
+      <div className="loading-subtitle">150 Floors Challenge</div>
       <div className="loading-bar">
         <div className="loading-bar-fill"></div>
       </div>
@@ -145,7 +145,7 @@ export default function Home() {
     '@context': 'https://schema.org',
     '@type': 'VideoGame',
     name: 'DotSlayer',
-    description: '100 floors of procedurally generated roguelike action. Compete globally, unlock skills, collect items. Free browser-based dungeon crawler.',
+    description: '150 floors of procedurally generated roguelike action. Compete globally, unlock skills, collect items. Free browser-based dungeon crawler.',
     genre: ['Roguelike', 'Action', 'Dungeon Crawler'],
     gamePlatform: 'Web browser',
     applicationCategory: 'Game',

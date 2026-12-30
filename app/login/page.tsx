@@ -315,7 +315,7 @@ export default function LoginPage() {
           borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
         }}>
           {[
-            { value: '100+', label: 'Floors', color: '#00d9ff' },
+            { value: '150', label: 'Floors', color: '#00d9ff' },
             { value: 'Free', label: 'Forever', color: '#2ecc71' },
             { value: '2', label: 'Games', color: '#f39c12' },
           ].map((stat) => (

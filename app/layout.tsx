@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     default: 'Dot Universe - Free Browser Games | DotSlayer & Dot Clicker',
     template: '%s | Dot Universe',
   },
-  description: 'Play free browser games in the Dot Universe! DotSlayer: Competitive roguelike with 100 floors and global leaderboards. Dot Clicker: Idle game with prestige systems and cross-game synergy. No download required!',
+  description: 'Play free browser games in the Dot Universe! DotSlayer: Competitive roguelike with 150 floors and global leaderboards. Dot Clicker: Idle game with prestige systems and cross-game synergy. No download required!',
   keywords: [
     // Brand
     'dot universe',
@@ -105,10 +105,6 @@ export const metadata: Metadata = {
   manifest: '/manifest.json',
   category: 'games',
   classification: 'Games',
-  other: {
-    'google-site-verification': 'YOUR_VERIFICATION_CODE',
-    'msvalidate.01': 'YOUR_BING_VERIFICATION',
-  },
 }
 
 // JSON-LD Structured Data for SEO
@@ -148,7 +144,7 @@ const jsonLd = {
       '@type': 'VideoGame',
       '@id': 'https://www.dotslayer.live/slayer#game',
       name: 'DotSlayer',
-      description: 'Competitive browser roguelike with 100 procedurally generated floors, skill trees, 20+ enemy types, and global leaderboards.',
+      description: 'Competitive browser roguelike with 150 procedurally generated floors, skill trees, 20+ enemy types, and global leaderboards.',
       url: 'https://www.dotslayer.live/slayer',
       genre: ['Roguelike', 'Action', 'Shooter'],
       gamePlatform: 'Web Browser',
@@ -217,7 +213,7 @@ const jsonLd = {
           name: 'How many floors are in DotSlayer?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'DotSlayer features 100 procedurally generated floors with increasing difficulty. Boss fights occur every 10 floors, and there are 6 unique themed environments. Can you conquer all 100 floors and become a DotSlayer champion?',
+            text: 'DotSlayer features 150 procedurally generated floors with increasing difficulty. Boss fights occur every 10 floors, and there are 6 unique themed environments. Can you conquer all 150 floors and become a DotSlayer champion?',
           },
         },
       ],
