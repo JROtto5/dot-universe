@@ -125,7 +125,7 @@ export default async function Image() {
             <span style={{ fontSize: 28, fontWeight: 800, color: '#ff6b00', letterSpacing: 3 }}>
               DOT SLAYER
             </span>
-            <span style={{ fontSize: 16, color: '#889', marginTop: 5 }}>100 Floors of Action</span>
+            <span style={{ fontSize: 16, color: '#889', marginTop: 5 }}>150 Floors of Action</span>
           </div>
 
           {/* DotClicker Card */}

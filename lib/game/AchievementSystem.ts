@@ -72,7 +72,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   {
     id: 'floor_100',
     name: 'DotSlayer Legend',
-    description: 'Beat all 100 floors!',
+    description: 'Clear floor 100!',
     icon: '👑',
     condition: (stats) => stats.floorsCompleted >= 100,
     tier: 'platinum',

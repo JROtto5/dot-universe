@@ -35,3 +35,6 @@ next-env.d.ts
 # local editor and agent settings
 .idea/
 .claude/settings.local.json
+
+# auto-generated agent memory stubs
+CLAUDE.md

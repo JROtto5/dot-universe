@@ -182,7 +182,7 @@ export default function Home() {
           color: '#888',
           fontSize: '0.95rem',
         }}>
-          <span>100 Floors</span>
+          <span>150 Floors</span>
           <span style={{ color: '#444' }}>|</span>
           <span>Leaderboards</span>
           <span style={{ color: '#444' }}>|</span>
@@ -301,7 +301,7 @@ export default function Home() {
             </div>
 
             <h3 style={{ fontSize: '2rem', fontWeight: 800, margin: 0, color: '#ff6b00' }}>DotSlayer</h3>
-            <p style={{ color: '#666', margin: '5px 0 15px 0', fontSize: '0.95rem' }}>100 Floors of Chaos</p>
+            <p style={{ color: '#666', margin: '5px 0 15px 0', fontSize: '0.95rem' }}>150 Floors of Chaos</p>
             <p style={{ color: '#999', fontSize: '0.95rem', lineHeight: 1.6, margin: '0 0 20px 0' }}>
               Battle through procedurally generated dungeons. Face 20+ enemy types, unlock powerful skills, defeat epic bosses!
             </p>
@@ -533,7 +533,7 @@ export default function Home() {
           margin: '0 auto',
         }}>
           {[
-            { num: '100+', label: 'Floors' },
+            { num: '150', label: 'Floors' },
             { num: '20+', label: 'Enemy Types' },
             { num: '40+', label: 'Achievements' },
             { num: '∞', label: 'Fun' },
