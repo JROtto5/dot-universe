@@ -13,6 +13,9 @@ import { eventSystem } from './EventSystem'
 import { cosmeticSystem } from './CosmeticSystem'
 
 export default class Player extends Phaser.Physics.Arcade.Sprite {
+  /** Touch play: where the player aims (world coords). Null means follow the mouse pointer. */
+  public aimTarget: { x: number; y: number } | null = null
+
   public health = 100
   public maxHealth = 100
   public money = 0
@@ -334,7 +337,8 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     }
   }
 
-  move(directionX: number, directionY: number) {
+  /** analog: the input is already a vector of length <= 1 (touch stick), so skip the diagonal scaling. */
+  move(directionX: number, directionY: number, analog = false) {
     // Update power-ups
     this.updatePowerUps()
 
@@ -350,7 +354,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     // Normalize diagonal movement
-    if (directionX !== 0 && directionY !== 0) {
+    if (!analog && directionX !== 0 && directionY !== 0) {
       directionX *= 0.707
       directionY *= 0.707
     }
@@ -386,8 +390,8 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
 
     // Update aim line
     const pointer = this.scene.input.activePointer
-    const worldX = pointer.worldX
-    const worldY = pointer.worldY
+    const worldX = this.aimTarget ? this.aimTarget.x : pointer.worldX
+    const worldY = this.aimTarget ? this.aimTarget.y : pointer.worldY
 
     this.aimLine.setTo(this.x, this.y, worldX, worldY)
 
@@ -1320,7 +1324,8 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
 
     // Get cursor direction
     const pointer = this.scene.input.activePointer
-    const angle = Phaser.Math.Angle.Between(this.x, this.y, pointer.worldX, pointer.worldY)
+    const target = this.aimTarget || { x: pointer.worldX, y: pointer.worldY }
+    const angle = Phaser.Math.Angle.Between(this.x, this.y, target.x, target.y)
 
     // Dash in that direction
     const dashDistance = 300

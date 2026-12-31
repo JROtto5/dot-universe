@@ -46,6 +46,7 @@ import { craftingSystem, GEM_DEFINITIONS } from './CraftingSystem'
 import { eventSystem, FloorEventConfig, BLESSINGS, CURSED_PAIRS, NPC_CONFIGS, NPCType } from './EventSystem'
 import { codexSystem } from './CodexSystem'
 import { cosmeticSystem, KillEffectType } from './CosmeticSystem'
+import { touchInput, type TouchAction, type TouchBlockState } from './touchInput'
 
 // Class weapon pools: each class has 3 weapons they can switch between
 const CLASS_WEAPON_POOLS: Record<string, number[]> = {
@@ -1098,6 +1099,7 @@ export default class GameSceneV3 extends Phaser.Scene {
   }
 
   private updateAbilityHotbar() {
+    if (!this.uiSettings.abilityBar.visible) return
     const currentTime = this.time.now
 
     this.abilityHotbarUI.forEach((slot: any) => {
@@ -1157,7 +1159,7 @@ export default class GameSceneV3 extends Phaser.Scene {
   }
 
   private updateEnemyTracker() {
-    if (!this.enemyTrackerUI) return
+    if (!this.enemyTrackerUI || !this.uiSettings.enemyTracker.visible) return
 
     // Find nearest enemy
     let nearest: any = null
@@ -1229,6 +1231,7 @@ export default class GameSceneV3 extends Phaser.Scene {
 
     // Shooting - FIX V8: Block if casino is open too!
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (touchInput.active) return // touch play fires from the aim stick
       if (pointer.leftButtonDown() && !this.skillTreeUI && !this.shopUI.isShopOpen() && !this.casinoUI.isOpen) {
         this.player.shoot(pointer.worldX, pointer.worldY)
       }
@@ -1306,34 +1309,16 @@ export default class GameSceneV3 extends Phaser.Scene {
     })
 
     // Reload - FIX V8: Block when UI open!
-    this.input.keyboard!.on('keydown-R', () => {
-      if (!this.skillTreeUI && !this.shopUI.isShopOpen() && !this.casinoUI.isOpen) {
-        this.player.reload()
-        // NEXUS UPDATE: Tutorial step 3
-        if (this.tutorialActive && this.tutorialStep === 3) this.advanceTutorial()
-        // NEXUS UPDATE: Artifact on-reload trigger
-        const rEffect = this.player.onReloadArtifact()
-        if (rEffect) this.executeArtifactEffect(rEffect, this.player.x, this.player.y)
-      }
-    })
+    this.input.keyboard!.on('keydown-R', () => this.handleReload())
 
     // Skill tree (T key)
-    this.input.keyboard!.on('keydown-T', () => {
-      this.toggleSkillTree()
-      if (this.tutorialActive && this.tutorialStep === 6) this.advanceTutorial()
-    })
+    this.input.keyboard!.on('keydown-T', () => this.handleSkillTreeKey())
 
     // Shop (B key)
-    this.input.keyboard!.on('keydown-B', () => {
-      this.shopUI.toggle()
-      if (this.tutorialActive && this.tutorialStep === 5) this.advanceTutorial()
-    })
+    this.input.keyboard!.on('keydown-B', () => this.handleShopKey())
 
     // Inventory (I key)
-    this.input.keyboard!.on('keydown-I', () => {
-      this.toggleInventory()
-      if (this.tutorialActive && this.tutorialStep === 7) this.advanceTutorial()
-    })
+    this.input.keyboard!.on('keydown-I', () => this.handleInventoryKey())
 
     // U key: UI Settings menu
     this.input.keyboard!.on('keydown-U', () => {
@@ -1343,31 +1328,17 @@ export default class GameSceneV3 extends Phaser.Scene {
     })
 
     // ESC key: closes UIs or toggles pause menu
-    this.input.keyboard!.on('keydown-ESC', () => {
-      if (this.isUISettingsOpen) {
-        this.closeUISettingsMenu()
-      } else if (this.inventoryUI) {
-        this.closeInventory()
-      } else if (this.skillTreeUI) {
-        this.closeSkillTree()
-      } else if (this.shopUI.isShopOpen()) {
-        this.shopUI.close()
-      } else if (this.casinoUI.isOpen) {
-        this.casinoUI.close()
-      } else {
-        // Toggle pause menu
-        this.togglePauseMenu()
-      }
-    })
+    this.input.keyboard!.on('keydown-ESC', () => this.handleEscape())
 
     // Abilities - FIX V8: Block when UI open!
-    this.input.keyboard!.on('keydown-SPACE', () => {
-      if (!this.skillTreeUI && !this.shopUI.isShopOpen() && !this.casinoUI.isOpen) {
-        if (this.player.canDash()) {
-          this.player.performDash()
-        }
-      }
-    })
+    this.input.keyboard!.on('keydown-SPACE', () => this.handleDash())
+
+    // Touch buttons (lib/components/TouchControls.tsx) run the same handlers as the keys
+    const onTouchAction = (e: Event) => this.handleTouchAction((e as CustomEvent).detail?.action as TouchAction)
+    window.addEventListener('dotTouchAction', onTouchAction)
+    this.events.once('shutdown', () => window.removeEventListener('dotTouchAction', onTouchAction))
+    this.events.once('destroy', () => window.removeEventListener('dotTouchAction', onTouchAction))
+    this.lastTouchBlock = null
 
     this.input.keyboard!.on('keydown-Q', () => {
       if (!this.skillTreeUI && !this.shopUI.isShopOpen() && !this.casinoUI.isOpen) {
@@ -1452,6 +1423,8 @@ export default class GameSceneV3 extends Phaser.Scene {
   }
 
   update(time: number, delta: number) {
+    if (touchInput.active) this.syncTouchBlock()
+
     // Stop all game logic when game is over
     if (this.isGameOver) return
 
@@ -1460,9 +1433,15 @@ export default class GameSceneV3 extends Phaser.Scene {
 
     // Player movement - only if no UI open
     if (!uiOpen) {
-      const moveX = (this.wasd.D.isDown ? 1 : 0) - (this.wasd.A.isDown ? 1 : 0)
-      const moveY = (this.wasd.S.isDown ? 1 : 0) - (this.wasd.W.isDown ? 1 : 0)
-      this.player.move(moveX, moveY)
+      const keyX = (this.wasd.D.isDown ? 1 : 0) - (this.wasd.A.isDown ? 1 : 0)
+      const keyY = (this.wasd.S.isDown ? 1 : 0) - (this.wasd.W.isDown ? 1 : 0)
+      if (touchInput.active && keyX === 0 && keyY === 0) {
+        this.player.move(touchInput.moveX, touchInput.moveY, true)
+      } else {
+        this.player.move(keyX, keyY)
+      }
+
+      if (touchInput.active) this.updateTouchAim()
 
       // TESTING: Auto-click (auto shoot at nearest enemy)
       if (this.player && this.player.hasAutoClick()) {
@@ -1480,7 +1459,7 @@ export default class GameSceneV3 extends Phaser.Scene {
       }
 
       // Auto-fire on mouse hold
-      if (this.input.activePointer.isDown && this.input.activePointer.leftButtonDown()) {
+      if (!touchInput.active && this.input.activePointer.isDown && this.input.activePointer.leftButtonDown()) {
         const prevAmmo = this.player.currentAmmo
         this.player.shoot(this.input.activePointer.worldX, this.input.activePointer.worldY)
         // NEXUS UPDATE: Artifact on-shot trigger (only if we actually fired)
@@ -3726,6 +3705,12 @@ export default class GameSceneV3 extends Phaser.Scene {
       const saved = localStorage.getItem('dotslayer_ui_settings')
       if (saved) {
         this.uiSettings = JSON.parse(saved)
+      } else if (touchInput.active || this.scale.width < 600) {
+        // Phone defaults: the activity feed, enemy tracker and number-key ability bar would sit under the thumbs.
+        // Players can turn them back on in UI settings; a saved choice always wins.
+        this.uiSettings.activityBox.visible = false
+        this.uiSettings.enemyTracker.visible = false
+        this.uiSettings.abilityBar.visible = false
       }
     } catch (e) {
       console.warn('Failed to load UI settings')
@@ -3748,8 +3733,11 @@ export default class GameSceneV3 extends Phaser.Scene {
     if (this.floorDisplayUI?.container) {
       this.floorDisplayUI.container.setVisible(this.uiSettings.floorDisplay.visible)
     }
-    if (this.enemyTrackerUI?.container) {
-      this.enemyTrackerUI.container.setVisible(this.uiSettings.enemyTracker.visible)
+    if (this.enemyTrackerUI) {
+      // The tracker is four loose objects (no container), so toggle each one
+      const v = this.uiSettings.enemyTracker.visible
+      const t: any = this.enemyTrackerUI
+      ;[t.bg, t.title, t.distText, t.arrow].forEach((o: any) => o?.setVisible?.(v))
     }
     // Ability bar visibility
     this.abilityHotbarUI.forEach((slot: any) => {
@@ -3758,6 +3746,10 @@ export default class GameSceneV3 extends Phaser.Scene {
       if (slot.keyText) slot.keyText.setVisible(this.uiSettings.abilityBar.visible)
       if (slot.icon) slot.icon.setVisible(this.uiSettings.abilityBar.visible)
       if (slot.emptyText) slot.emptyText.setVisible(this.uiSettings.abilityBar.visible)
+      if (!this.uiSettings.abilityBar.visible) {
+        slot.cooldownOverlay?.setVisible(false)
+        slot.cooldownText?.setVisible(false)
+      }
     })
   }
 
@@ -5989,6 +5981,147 @@ export default class GameSceneV3 extends Phaser.Scene {
   // ═══════════════════════════════════════════════════════════════
   // NEXUS UPDATE: TUTORIAL SYSTEM
   // ═══════════════════════════════════════════════════════════════
+  // ═══════════════════════════════════════════════════════════════
+  // INPUT ACTIONS (shared by the keyboard and the touch buttons)
+  // ═══════════════════════════════════════════════════════════════
+  private lastTouchBlock: TouchBlockState | null = null
+  /** Last touch facing as a unit vector, so the player keeps facing that way while moving. */
+  private lastTouchDir: { x: number; y: number } | null = null
+
+  private canAct(): boolean {
+    return !this.skillTreeUI && !this.shopUI.isShopOpen() && !this.casinoUI.isOpen
+  }
+
+  private handleReload() {
+    if (!this.canAct()) return
+    this.player.reload()
+    // NEXUS UPDATE: Tutorial step 3
+    if (this.tutorialActive && this.tutorialStep === 3) this.advanceTutorial()
+    // NEXUS UPDATE: Artifact on-reload trigger
+    const rEffect = this.player.onReloadArtifact()
+    if (rEffect) this.executeArtifactEffect(rEffect, this.player.x, this.player.y)
+  }
+
+  private handleDash() {
+    if (!this.canAct() || !this.player.canDash()) return
+    if (touchInput.active) {
+      // Touch: dash where the left stick points, else where the player is aiming
+      const mx = touchInput.moveX, my = touchInput.moveY
+      const prevAim = this.player.aimTarget
+      if (mx !== 0 || my !== 0) this.player.aimTarget = { x: this.player.x + mx * 100, y: this.player.y + my * 100 }
+      this.player.performDash()
+      this.player.aimTarget = prevAim
+      return
+    }
+    this.player.performDash()
+  }
+
+  private handleShopKey() {
+    this.shopUI.toggle()
+    if (this.tutorialActive && this.tutorialStep === 5) this.advanceTutorial()
+  }
+
+  private handleSkillTreeKey() {
+    this.toggleSkillTree()
+    if (this.tutorialActive && this.tutorialStep === 6) this.advanceTutorial()
+  }
+
+  private handleInventoryKey() {
+    this.toggleInventory()
+    if (this.tutorialActive && this.tutorialStep === 7) this.advanceTutorial()
+  }
+
+  private handleEscape() {
+    if (this.isUISettingsOpen) {
+      this.closeUISettingsMenu()
+    } else if (this.inventoryUI) {
+      this.closeInventory()
+    } else if (this.skillTreeUI) {
+      this.closeSkillTree()
+    } else if (this.shopUI.isShopOpen()) {
+      this.shopUI.close()
+    } else if (this.casinoUI.isOpen) {
+      this.casinoUI.close()
+    } else {
+      // Toggle pause menu
+      this.togglePauseMenu()
+    }
+  }
+
+  private handleTouchAction(action: TouchAction) {
+    if (this.isGameOver || !this.player) return
+    switch (action) {
+      case 'dash': this.handleDash(); break
+      case 'reload': this.handleReload(); break
+      case 'shop': if (!this.isPaused) this.handleShopKey(); break
+      case 'skills': if (!this.isPaused) this.handleSkillTreeKey(); break
+      case 'bag': if (!this.isPaused) this.handleInventoryKey(); break
+      case 'pause': if (this.canAct()) this.togglePauseMenu(); break
+      case 'close': this.handleEscape(); break
+    }
+  }
+
+  /** Tell the touch overlay whether the sticks should take touches right now. */
+  private syncTouchBlock() {
+    let state: TouchBlockState = 'play'
+    if (this.isGameOver) state = 'over'
+    else if (this.isUISettingsOpen || this.inventoryUI || this.skillTreeUI || this.shopUI.isShopOpen() || this.casinoUI.isOpen) state = 'ui'
+    else if (this.isPaused || this.physics.world.isPaused) state = 'modal'
+    if (state !== this.lastTouchBlock) {
+      this.lastTouchBlock = state
+      this.emitGameEvent('touchBlock', state)
+    }
+  }
+
+  /**
+   * Right stick: aim and fire. A still thumb fires at the nearest enemy; a pushed stick fires that way,
+   * snapping to an enemy within ~20 degrees (light aim assist, since thumbs are less precise than a mouse).
+   */
+  private updateTouchAim() {
+    const p = this.player
+    const faceLastDir = () => {
+      const d = this.lastTouchDir
+      p.aimTarget = d ? { x: p.x + d.x * 400, y: p.y + d.y * 400 } : null
+    }
+    if (!touchInput.aiming) {
+      // Not aiming: face where we're walking, else keep the last facing
+      const mx = touchInput.moveX, my = touchInput.moveY
+      const mm = Math.hypot(mx, my)
+      if (mm > 0) this.lastTouchDir = { x: mx / mm, y: my / mm }
+      faceLastDir()
+      return
+    }
+    const ax = touchInput.aimX, ay = touchInput.aimY
+    const mag = Math.hypot(ax, ay)
+    let target: { x: number; y: number } | null = null
+    let best = Infinity
+    const dirAngle = Math.atan2(ay, ax)
+    this.enemies.children.entries.forEach((e: any) => {
+      if (!e.active) return
+      const d = Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y)
+      if (d > 700) return
+      if (mag < 0.2) {
+        if (d < best) { best = d; target = { x: e.x, y: e.y } }
+      } else {
+        const off = Math.abs(Phaser.Math.Angle.Wrap(Phaser.Math.Angle.Between(p.x, p.y, e.x, e.y) - dirAngle))
+        if (off < 0.35 && d < best) { best = d; target = { x: e.x, y: e.y } }
+      }
+    })
+    if (!target) {
+      if (mag < 0.2) { faceLastDir(); return }
+      target = { x: p.x + (ax / mag) * 400, y: p.y + (ay / mag) * 400 }
+    }
+    p.aimTarget = target
+    const td = Math.hypot(target.x - p.x, target.y - p.y)
+    if (td > 0) this.lastTouchDir = { x: (target.x - p.x) / td, y: (target.y - p.y) / td }
+    const prevAmmo = p.currentAmmo
+    p.shoot(target.x, target.y)
+    if (p.currentAmmo < prevAmmo) {
+      const shotEffect = p.onShotFired()
+      if (shotEffect) this.executeArtifactEffect(shotEffect, p.x, p.y)
+    }
+  }
+
   private startTutorial() {
     this.tutorialActive = true
     this.tutorialStep = 1
@@ -6008,7 +6141,16 @@ export default class GameSceneV3 extends Phaser.Scene {
     const sh = this.scale.height
     const cx = sw / 2
 
-    const steps: Record<number, { text: string; hint: string }> = {
+    const touchSteps: Record<number, { text: string; hint: string }> = {
+      1: { text: 'Left thumb to Move', hint: 'Drag anywhere on the left side!' },
+      2: { text: 'Right thumb to Aim & Fire', hint: 'Hold still to fire at the nearest enemy' },
+      3: { text: 'Tap ⟳ to Reload', hint: 'Reload when ammo runs low!' },
+      4: { text: 'Kill Enemies to Earn Gold & XP', hint: 'Defeat some enemies!' },
+      5: { text: 'Tap 🛒 for the Shop', hint: 'Buy upgrades between floors!' },
+      6: { text: 'Tap ⚡ for the Skill Tree', hint: 'Spend skill points!' },
+      7: { text: 'Tap 🎒 for Inventory. Good Luck!', hint: 'You\'re ready!' },
+    }
+    const keySteps: Record<number, { text: string; hint: string }> = {
       1: { text: 'WASD to Move', hint: 'Move around the arena!' },
       2: { text: 'Mouse to Aim, Click to Shoot', hint: 'Fire your weapon!' },
       3: { text: 'Press R to Reload', hint: 'Reload when ammo runs low!' },
@@ -6018,6 +6160,7 @@ export default class GameSceneV3 extends Phaser.Scene {
       7: { text: 'Press I for Inventory — Good Luck!', hint: 'You\'re ready!' },
     }
 
+    const steps = touchInput.active ? touchSteps : keySteps
     const step = steps[this.tutorialStep]
     if (!step) { this.completeTutorial(); return }
 
@@ -6051,13 +6194,14 @@ export default class GameSceneV3 extends Phaser.Scene {
   private updateTutorial() {
     switch (this.tutorialStep) {
       case 1: // Move
-        if (this.wasd.W.isDown || this.wasd.A.isDown || this.wasd.S.isDown || this.wasd.D.isDown) {
+        if (this.wasd.W.isDown || this.wasd.A.isDown || this.wasd.S.isDown || this.wasd.D.isDown ||
+            touchInput.moveX !== 0 || touchInput.moveY !== 0) {
           this.tutorialMovementDetected = true
         }
         if (this.tutorialMovementDetected) this.advanceTutorial()
         break
       case 2: // Shoot
-        if (this.input.activePointer.isDown) this.tutorialShotFired = true
+        if (this.input.activePointer.isDown || touchInput.aiming) this.tutorialShotFired = true
         if (this.tutorialShotFired) this.advanceTutorial()
         break
       case 3: // Reload - detected via key press

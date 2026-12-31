@@ -427,3 +427,120 @@ canvas {
     display: none;
   }
 }
+
+/* ── Touch controls (DotSlayer on phones/tablets) ── */
+#touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 150;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#touch-controls .tc-zone {
+  position: fixed;
+  bottom: 0;
+  height: 58%;
+  width: 50%;
+  pointer-events: auto;
+  touch-action: none;
+}
+#touch-controls .tc-zone-move { left: 0; }
+#touch-controls .tc-zone-aim { right: 0; }
+#touch-controls .tc-stick {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 217, 255, 0.45);
+  background: radial-gradient(circle, rgba(0, 217, 255, 0.10) 0%, rgba(13, 17, 23, 0.25) 70%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+#touch-controls .tc-stick-idle {
+  position: absolute;
+  bottom: 34px;
+  opacity: 0.45;
+}
+#touch-controls .tc-idle-left { left: 26px; }
+#touch-controls .tc-idle-right { right: 26px; border-color: rgba(231, 76, 60, 0.5); }
+#touch-controls .tc-knob {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: rgba(0, 217, 255, 0.55);
+  box-shadow: 0 0 14px rgba(0, 217, 255, 0.6);
+}
+#touch-controls .tc-zone-aim .tc-knob {
+  background: rgba(231, 76, 60, 0.6);
+  box-shadow: 0 0 14px rgba(231, 76, 60, 0.6);
+}
+#touch-controls .tc-label {
+  position: absolute;
+  bottom: -18px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+}
+#touch-controls .tc-btn {
+  pointer-events: auto;
+  touch-action: none;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 217, 255, 0.5);
+  background: rgba(13, 17, 23, 0.72);
+  color: #00d9ff;
+  font-weight: 800;
+  font-family: inherit;
+}
+#touch-controls .tc-btn:active { background: rgba(0, 217, 255, 0.3); }
+#touch-controls .tc-actions {
+  position: fixed;
+  right: 18px;
+  bottom: calc(58% + 6px);
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+#touch-controls .tc-dash { width: 64px; height: 64px; font-size: 12px; letter-spacing: 1px; }
+#touch-controls .tc-reload { width: 48px; height: 48px; font-size: 22px; }
+#touch-controls .tc-top {
+  position: fixed;
+  right: 10px;
+  top: 92px;
+  display: flex;
+  gap: 8px;
+}
+#touch-controls .tc-small { width: 40px; height: 40px; font-size: 16px; padding: 0; }
+
+/* Phones in a run: a compact HUD so the arena and the touch sticks have room */
+@media (max-width: 600px) {
+  #hud.in-run #hub-btn,
+  #hud.in-run #mission,
+  #hud.in-run #weapon {
+    display: none;
+  }
+  #hud.in-run #stats {
+    top: 8px;
+    left: 8px;
+    min-width: 0;
+    width: 128px;
+    padding: 8px 10px;
+    border-radius: 10px;
+  }
+  #hud.in-run #stats .stat-bar { margin-bottom: 5px; }
+  #hud.in-run #stats .stat-label { font-size: 9px; margin-bottom: 2px; letter-spacing: 1px; }
+  #hud.in-run #stats .stat-bar-bg { height: 8px; border-radius: 4px; }
+  #hud.in-run #stats .stat-value { font-size: 9px; margin-top: 1px; }
+  #hud.in-run #money {
+    top: 8px;
+    right: 8px;
+    padding: 6px 12px;
+    font-size: 18px;
+    border-radius: 10px;
+  }
+  #touch-controls .tc-top { top: 124px; }
+}

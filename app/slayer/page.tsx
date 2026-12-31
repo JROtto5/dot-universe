@@ -7,6 +7,8 @@ import Link from 'next/link'
 import { useAuth } from '../../lib/context/AuthContext'
 import { useRouter } from 'next/navigation'
 import { prestigeSystem } from '../../lib/game/PrestigeSystem'
+import TouchControls from '../../lib/components/TouchControls'
+import { isTouchDevice } from '../../lib/game/touchInput'
 
 // Dynamically import Phaser to avoid SSR issues
 const GameWrapper = dynamic(() => import('../../lib/game/GameWrapper'), {
@@ -62,6 +64,8 @@ export default function Home() {
 
   // The in-run HUD stays hidden until a run is on screen (MenuScene/GameSceneV3 send 'scene' events)
   const [inRun, setInRun] = useState(false)
+  const [touchUI, setTouchUI] = useState(false)
+  useEffect(() => { setTouchUI(isTouchDevice()) }, [])
 
   // Weapon names for display
   const WEAPON_NAMES = ['Pistol', 'SMG', 'Shotgun', 'Sniper', 'Laser', 'Rocket', 'Minigun', 'Plasma']
@@ -179,6 +183,7 @@ export default function Home() {
       />
       <div id="game-container">
         <GameWrapper />
+        <TouchControls visible={inRun} />
 
       <div id="hud" className={inRun ? 'in-run' : 'on-menu'}>
         {/* Hub Button */}
@@ -254,7 +259,7 @@ export default function Home() {
           {gameStats.skillPoints > 0 && (
             <div className="stat-bar" style={{ marginTop: '10px' }}>
               <div className="stat-label" style={{ color: '#f39c12' }}>⚡ Skill Points: {gameStats.skillPoints}</div>
-              <div className="stat-value" style={{ color: '#f39c12' }}>Press T to upgrade!</div>
+              <div className="stat-value" style={{ color: '#f39c12' }}>{touchUI ? 'Tap ⚡ to upgrade!' : 'Press T to upgrade!'}</div>
             </div>
           )}
 
