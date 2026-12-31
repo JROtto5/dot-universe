@@ -5775,7 +5775,7 @@ export default class GameSceneV3 extends Phaser.Scene {
       { icon: '🎯', label: 'Kills', value: this.runStats.totalKills.toLocaleString(), color: '#e74c3c' },
       { icon: '👑', label: 'Bosses', value: this.runStats.bossesKilled.toString(), color: '#f39c12' },
       { icon: '🔥', label: 'Combo', value: `${this.runStats.highestCombo}x`, color: '#e67e22' },
-      { icon: '📊', label: 'Floor', value: `${this.runStats.stagesCompleted}/150`, color: '#9b59b6' },
+      { icon: '📊', label: 'Floors cleared', value: `${this.runStats.stagesCompleted}/150`, color: '#9b59b6' },
       { icon: '⚔️', label: 'Level', value: this.player.level.toString(), color: '#1abc9c' },
     ]
 
@@ -5907,7 +5907,7 @@ export default class GameSceneV3 extends Phaser.Scene {
 
     const shareMessage = victory
       ? `🏆 Victory in DotSlayer! Floor ${this.runStats.stagesCompleted} | $${score.toLocaleString()}`
-      : `💀 Floor ${this.runStats.stagesCompleted} in DotSlayer | $${score.toLocaleString()}`
+      : `💀 Cleared ${this.runStats.stagesCompleted} floors in DotSlayer |$${score.toLocaleString()}`
     const shareUrl = 'https://www.dotslayer.live'
 
     const shareBtnSize = 36
