@@ -1550,6 +1550,7 @@ export default class GameSceneV3 extends Phaser.Scene {
 
     // ROGUELIKE: Update enemy locators
     this.updateEnemyLocators()
+    this.updatePacing(time)
 
     // NEXUS UPDATE: Check floor hazard collisions
     this.checkHazardCollisions(delta)
@@ -1578,6 +1579,47 @@ export default class GameSceneV3 extends Phaser.Scene {
   }
 
   // ROGUELIKE: Enemy locator for finding last enemies!
+  /**
+   * Pacing director. Enemies only chase once the player is inside their
+   * attack range and spawn at least 400px away, so without this a floor
+   * opened with nothing coming at you. Keep a small number of enemies
+   * engaged (chasing or walking toward the player); every 1.2s, if fewer
+   * than the target are engaged, the nearest idle enemy starts prowling.
+   * The target is 1 on floors 1-3, then 2, growing by one every 15 floors
+   * up to 5.
+   */
+  private nextPacingCheck = 0
+  private updatePacing(time: number) {
+    if (time < this.nextPacingCheck || !this.player || this.player.isDead()) return
+    this.nextPacingCheck = time + 1200
+
+    let floor = 1
+    try { floor = this.floorManager.getCurrentFloorNumber() || 1 } catch { /* keep 1 */ }
+    // One at a time on the first floors while a new player learns the controls
+    const target = floor <= 3 ? 1 : Math.min(5, 2 + Math.floor(floor / 15))
+
+    let engaged = 0
+    let nearestIdle: any = null
+    let nearestIdleDist = Infinity
+    this.enemies.children.entries.forEach((enemy: any) => {
+      if (!enemy.active) return
+      const d = Phaser.Math.Distance.Between(enemy.x, enemy.y, this.player.x, this.player.y)
+      // Engaged = already walking in, or inside its own attack range (chasing)
+      if (enemy.prowling || d < (enemy.attackRange || 400)) {
+        engaged++
+      } else if (d < nearestIdleDist) {
+        nearestIdle = enemy
+        nearestIdleDist = d
+      }
+    })
+
+    if (engaged < target && nearestIdle) {
+      nearestIdle.prowling = true
+      // Spend the next check sooner at the start of a floor so contact comes fast
+      if (engaged + 1 < target) this.nextPacingCheck = time + 300
+    }
+  }
+
   private updateEnemyLocators() {
     // Clear old locators
     this.enemyLocators.forEach(loc => loc.destroy())
@@ -2770,8 +2812,13 @@ export default class GameSceneV3 extends Phaser.Scene {
   }
 
   private playerHitEnemy(player: any, enemy: any) {
-    // Throttle damage
-    if (this.time.now % 500 < 50) {
+    // Each touching enemy deals contact damage at most once per 500ms.
+    // (This used to check `time.now % 500 < 50`, which fired on every frame
+    // inside that 50ms window: about 3 hits per half second at 60fps and 7
+    // at 144Hz, so contact damage depended on the monitor's refresh rate.)
+    const now = this.time.now
+    if (now - (enemy.lastContactHitAt || 0) >= 500) {
+      enemy.lastContactHitAt = now
       const damage = enemy.getDamage()
       player.takeDamage(damage)
       this.runStats.damageTakenThisFloor += damage // Track damage for daily challenge
@@ -2915,8 +2962,11 @@ export default class GameSceneV3 extends Phaser.Scene {
   }
 
   private playerHitBoss(player: any, boss: any) {
-    // Throttle damage - bosses hit HARD
-    if (this.time.now % 500 < 50) {
+    // Bosses hit HARD - at most once per 500ms, same frame-rate-independent
+    // throttle as playerHitEnemy
+    const now = this.time.now
+    if (now - (boss.lastContactHitAt || 0) >= 500) {
+      boss.lastContactHitAt = now
       const damage = boss.getDamage()
       player.takeDamage(damage)
       this.runStats.damageTakenThisFloor += damage // Track damage for daily challenge

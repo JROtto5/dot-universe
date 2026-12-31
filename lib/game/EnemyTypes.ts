@@ -525,6 +525,15 @@ export const ENEMY_STATS: Record<EnemyType, EnemyStats> = {
   },
 }
 
+// Enemies outside their attack range used to stand still, and floors spawn
+// them at least 400px from the player, so the opening seconds of a floor had
+// nothing coming at you. The scene's pacing director (GameSceneV3) now marks
+// a few enemies as prowling: they walk toward the player at a fraction of
+// their speed until they're in range. Any enemy that gets shot charges in
+// at full speed for PROVOKE_MS instead of ignoring the hit.
+const PROWL_SPEED_MULT = 0.45
+const PROVOKE_MS = 4000
+
 export class AdvancedEnemy extends Phaser.Physics.Arcade.Sprite {
   public health: number
   public maxHealth: number
@@ -695,6 +704,10 @@ export class AdvancedEnemy extends Phaser.Physics.Arcade.Sprite {
     this.setTexture(textureName)
   }
 
+  private provokedUntil = 0
+  /** Set by the pacing director: walk toward the player while out of range. */
+  public prowling = false
+
   update(player: Player, weaponSystem?: any, allEnemies?: Phaser.GameObjects.Group) {
     if (!player || !player.active) return
 
@@ -725,6 +738,17 @@ export class AdvancedEnemy extends Phaser.Physics.Arcade.Sprite {
       case 'berserker':
         this.berserkerBehavior(player, distance)
         break
+    }
+
+    // Prowl / provoked approach when outside attack range (see PROWL_RANGE)
+    if (distance >= this.attackRange && this.enemyType !== EnemyType.BOSS && this.speed > 0) {
+      const provoked = this.scene.time.now < this.provokedUntil
+      if (provoked || this.prowling) {
+        const angle = Phaser.Math.Angle.Between(this.x, this.y, player.x, player.y)
+        const speed = this.speed * (provoked ? 1 : PROWL_SPEED_MULT)
+        this.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed)
+        this.setRotation(angle + Math.PI / 2)
+      }
     }
 
     // Update health bar and name tag
@@ -1435,6 +1459,8 @@ export class AdvancedEnemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   takeDamage(amount: number): boolean {
+    // Getting shot from outside attack range makes the enemy come for you
+    if (this.scene) this.provokedUntil = this.scene.time.now + PROVOKE_MS
     // Ghost is immune when phased
     if (this.isGhostPhased()) {
       // Visual feedback for blocked damage
