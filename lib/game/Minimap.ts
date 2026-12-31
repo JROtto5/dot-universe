@@ -47,6 +47,7 @@ export class Minimap {
   private mapGraphics: Phaser.GameObjects.Graphics
   private playerDot: Phaser.GameObjects.Arc
   private viewportRect: Phaser.GameObjects.Rectangle
+  private floorText: Phaser.GameObjects.Text | null = null
   private enemyDots: Phaser.GameObjects.Arc[] = []
   private itemDots: Phaser.GameObjects.Arc[] = []
   private isExpanded: boolean = false
@@ -68,7 +69,7 @@ export class Minimap {
       posX = scene.scale.width - this.config.width - 20
     }
 
-    // Create container in top-right corner
+    // Create container in top-right corner (layout() pins it each frame)
     this.container = scene.add.container(posX, this.config.y)
       .setScrollFactor(0)
       .setDepth(8000)
@@ -131,9 +132,11 @@ export class Minimap {
       }
     ).setOrigin(0.5, 0.5)
     this.container.add(floorText)
+    this.floorText = floorText
 
     // Legend
     this.createLegend()
+    this.layout()
 
     // Make interactive for expand/collapse
     this.background.setInteractive()
@@ -174,7 +177,29 @@ export class Minimap {
   /**
    * Update the minimap (call every frame)
    */
+  /**
+   * Keep the minimap pinned to its screen spot. Scroll-factor-0 objects are still scaled by the camera
+   * zoom around the screen center (GameSceneV3 runs at 1.2x and zooms further for boss intros), which
+   * pushed the top-right minimap mostly off-screen. Undo the zoom: place it in camera space and scale by 1/zoom.
+   * Desktop: right edge, below the React mission panel. Phones: smaller, under the money counter.
+   */
+  private layout() {
+    const cam = this.scene.cameras.main
+    const z = cam.zoom || 1
+    const w = this.scene.scale.width
+    const h = this.scene.scale.height
+    const small = w < 600
+    const s = small ? 0.6 : 1
+    const screenX = this.config.x === -1 ? w - this.config.width * s - (small ? 10 : 20) : this.config.x
+    const screenY = small ? 66 : 240
+    const cx = w / 2
+    const cy = h / 2
+    this.container.setPosition(cx + (screenX - cx) / z, cy + (screenY - cy) / z)
+    this.container.setScale(s / z)
+  }
+
   update() {
+    this.layout()
     if (!this.player) return
 
     this.mapGraphics.clear()
@@ -268,32 +293,16 @@ export class Minimap {
    * Toggle between normal and expanded view
    */
   toggleExpand() {
+    // Unused by the game. layout() owns the container scale, so this only records the state.
     this.isExpanded = !this.isExpanded
-
-    if (this.isExpanded) {
-      this.scene.tweens.add({
-        targets: this.container,
-        scaleX: this.expandedScale,
-        scaleY: this.expandedScale,
-        duration: 200,
-        ease: 'Back.easeOut'
-      })
-    } else {
-      this.scene.tweens.add({
-        targets: this.container,
-        scaleX: 1,
-        scaleY: 1,
-        duration: 200,
-        ease: 'Back.easeIn'
-      })
-    }
   }
 
   /**
    * Update floor display
    */
   setFloor(floorNumber: number) {
-    const floorText = this.container.getAt(6) as Phaser.GameObjects.Text
+    // Keep a direct reference: container.getAt(6) pointed at a non-text child once the legend was added
+    const floorText = this.floorText
     if (floorText) {
       floorText.setText(`FLOOR ${floorNumber}`)
 
