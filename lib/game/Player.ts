@@ -12,6 +12,9 @@ import { craftingSystem } from './CraftingSystem'
 import { eventSystem } from './EventSystem'
 import { cosmeticSystem } from './CosmeticSystem'
 
+/** Delay before an empty magazine refills on its own. */
+const AUTO_RELOAD_MS = 900
+
 export default class Player extends Phaser.Physics.Arcade.Sprite {
   /** Touch play: where the player aims (world coords). Null means follow the mouse pointer. */
   public aimTarget: { x: number; y: number } | null = null
@@ -398,6 +401,31 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
     // Rotate player to face cursor
     const angle = Phaser.Math.Angle.Between(this.x, this.y, worldX, worldY)
     this.setRotation(angle + Math.PI / 2)
+  }
+
+  private autoReloadPending = false
+
+  private startAutoReload() {
+    if (this.autoReloadPending || !this.scene) return
+    this.autoReloadPending = true
+
+    const scene = this.scene
+    const label = scene.add.text(this.x, this.y - 42, 'RELOADING', {
+      fontSize: '13px',
+      fontStyle: 'bold',
+      color: '#f39c12',
+      stroke: '#000000',
+      strokeThickness: 3,
+    }).setOrigin(0.5).setDepth(5000)
+    const follow = () => { if (label.active) label.setPosition(this.x, this.y - 42) }
+    scene.events.on('update', follow)
+
+    scene.time.delayedCall(AUTO_RELOAD_MS, () => {
+      this.autoReloadPending = false
+      scene.events.off('update', follow)
+      label.destroy()
+      if (this.active && this.currentAmmo <= 0 && !this.isDead()) this.reload()
+    })
   }
 
   reload() {
@@ -1215,8 +1243,11 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
       return
     }
 
-    // Check ammo
+    // Empty magazine: reload automatically after a short delay instead of
+    // silently doing nothing (new players didn't know about R). R and the
+    // shop's Auto Reload upgrade are still instant.
     if (this.currentAmmo <= 0) {
+      this.startAutoReload()
       return
     }
 
