@@ -14,6 +14,25 @@ Two browser games that share one account and feed into each other: **DotSlayer**
 
 ---
 
+## Status: finished (Dec 2026)
+
+Dot Universe is done. The last polish pass ended on 31 December 2026, and both games are live and playable at [dotslayer.live](https://www.dotslayer.live) on desktop and phone. No new features are planned. [LESSONS.md](LESSONS.md) covers what building it taught us.
+
+**What it is:** a top-down roguelike shooter (DotSlayer) and an idle clicker (Dot Clicker) that share one account and boost each other.
+
+**How to play:**
+1. Open [dotslayer.live](https://www.dotslayer.live) and press **Play Now**. You don't need an account. Guest progress is saved in your browser.
+2. Pick a class and press **Start**.
+3. Desktop: move with WASD, then aim and hold the left mouse button to fire. An empty magazine reloads on its own (R reloads instantly). Phone: the left thumb moves, and the right thumb aims and fires (a still thumb targets the nearest enemy). DASH and reload buttons sit beside it.
+4. Clear every enemy to finish a floor. A boss guards every 10th floor. Spend money in the shop (B, or the cart button on phones) and skill points in the skill tree (T, or ⚡).
+5. Sign in any time to get cloud saves, the global leaderboard and cross-device progress.
+
+**What's in it:** 150 campaign floors plus endless mode, 6 classes, bosses, a shop, a skill tree, gear and item sets, prestige / NG+, challenge modes, daily and weekly challenges, and the Dot Clicker idle game with prestige layers. The two games feed each other bonuses.
+
+**Final polish pass (Dec 2026):** guest play without sign-up; phone support (menu layout, twin-stick touch controls, compact HUD); enemies that come to you at the start of a floor; contact damage that no longer depends on frame rate; auto-reload; minimap and copy fixes. See PRs #4 to #11.
+
+---
+
 ## Features
 
 ### DotSlayer: roguelike shooter
@@ -23,7 +42,8 @@ Two browser games that share one account and feed into each other: **DotSlayer**
 - Prestige / NG+ meta-progression with a talent tree
 - Endless mode and unlockable challenge modes (Boss Rush, Survival, Speed Run, Hardcore)
 - Daily and weekly challenges, a rotating weekly modifier, and achievements
-- **3 cloud save slots** per account and a **global leaderboard**
+- **3 save slots**: in the cloud when signed in, in the browser for guests. Plus a **global leaderboard** for signed-in players
+- **Touch controls** on phones: a floating move stick, an aim/fire stick with light aim assist, DASH and reload buttons
 
 ### Dot Clicker: idle / incremental
 - Buildings, upgrades, prestige and ascension layers
@@ -32,10 +52,12 @@ Two browser games that share one account and feed into each other: **DotSlayer**
 
 ### Platform
 - Hub page, player profiles, news page
-- Google OAuth and email/password sign-in
+- Guest play (no account, progress saved in the browser, no cloud writes), plus Google OAuth and email/password sign-in
 - SEO metadata, JSON-LD structured data, sitemap, generated Open Graph images, PWA manifest
 
 ![DotSlayer start menu](docs/menu.png)
+
+<img src="docs/phone.png" alt="DotSlayer on a phone with touch controls" width="260">
 
 ---
 
@@ -54,7 +76,7 @@ Next.js App Router (React)            Phaser 3 (client-only)
 ```
 
 - **React / Phaser bridge.** Phaser is loaded with `next/dynamic` (`ssr: false`) so it never runs on the server. React owns routing, auth and the HUD overlay; Phaser owns the canvas. The game emits events through `window.dispatchEvent(new CustomEvent('gameEvent', ...))` and the React page listens for them to update the HUD. The signed-in user is passed into Phaser via the game registry.
-- **Auth.** Supabase Auth (Google OAuth plus email/password). `AuthContext` exposes the session to the app; `/auth/callback` exchanges the OAuth code for a session. Game pages require a signed-in user.
+- **Auth.** Supabase Auth (Google OAuth plus email/password). `AuthContext` exposes the session to the app; `/auth/callback` exchanges the OAuth code for a session. The game pages also accept a guest (`isGuest` in `AuthContext`, a localStorage flag cleared on sign-in). For guests, `SaveManager` keeps save slots in localStorage, and nothing is written to Supabase. Hub and profile require a signed-in user.
 - **Cloud saves.** `SaveManager` stores DotSlayer runs in three slots per user (player state, floor, alive/dead flag); `ClickerSyncService` syncs Dot Clicker state. Tables are protected with row-level security so users can only read and write their own rows.
 - **Leaderboards and stats.** `LeaderboardService` reads and writes the global score table; `SlayerStatsService`, `SlayerProgressService`, `AchievementService` and `DailyChallengeService` persist long-term progress.
 - **Cross-game synergy.** `CrossGameSynergy.ts` reads both games' stats and computes bonuses in each direction, for example:
@@ -110,8 +132,8 @@ npx tsc --noEmit     # type-check
 | Input | Action |
 |-------|--------|
 | WASD | Move |
-| Mouse / left click | Aim / shoot |
-| R | Reload |
+| Mouse / left click | Aim / shoot (hold to auto-fire) |
+| R | Reload (an empty magazine also reloads on its own) |
 | 1-3 | Switch weapon |
 | Space / Q / F | Abilities |
 | T | Skill tree |
@@ -119,6 +141,8 @@ npx tsc --noEmit     # type-check
 | I | Inventory / gear |
 | E | Casino |
 | Esc | Pause menu |
+
+On phones (touch screens) the run shows on-screen controls instead: a left stick to move, a right stick to aim and fire, DASH and reload buttons, and a top-right row for shop, skill tree, inventory and pause.
 
 ---
 
