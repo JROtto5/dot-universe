@@ -60,6 +60,9 @@ export default function Home() {
   const [prestigeLevel, setPrestigeLevel] = useState(0)
   const [ngPlusTier, setNGPlusTier] = useState(0)
 
+  // The in-run HUD stays hidden until a run is on screen (MenuScene/GameSceneV3 send 'scene' events)
+  const [inRun, setInRun] = useState(false)
+
   // Weapon names for display
   const WEAPON_NAMES = ['Pistol', 'SMG', 'Shotgun', 'Sniper', 'Laser', 'Rocket', 'Minigun', 'Plasma']
 
@@ -84,6 +87,9 @@ export default function Home() {
       const { type, data } = event.detail
 
       switch (type) {
+        case 'scene':
+          setInRun(data === 'game')
+          break
         case 'statsUpdate':
           setGameStats(data)
           break
@@ -174,7 +180,7 @@ export default function Home() {
       <div id="game-container">
         <GameWrapper />
 
-      <div id="hud">
+      <div id="hud" className={inRun ? 'in-run' : 'on-menu'}>
         {/* Hub Button */}
         <Link href={user ? '/hub' : '/'} id="hub-btn">{user ? '← Hub' : '← Home'}</Link>
 

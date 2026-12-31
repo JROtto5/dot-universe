@@ -158,6 +158,11 @@ export default class MenuScene extends Phaser.Scene {
   create() {
     this.initServices()
 
+    // Tell the React HUD we're on the menu so it hides the in-run panels
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('gameEvent', { detail: { type: 'scene', data: 'menu' } }))
+    }
+
     // Get authenticated user from registry
     const currentUser = this.registry.get('currentUser')
     if (currentUser) {
@@ -315,7 +320,7 @@ export default class MenuScene extends Phaser.Scene {
 
     // Main title
     const title = this.add.text(width / 2, 80, 'DOT SLAYER', {
-      fontSize: '72px',
+      fontSize: `${Math.round(Math.min(72, width * 0.12))}px`,
       fontStyle: 'bold',
       color: `#${COLORS.accent.toString(16).padStart(6, '0')}`,
       stroke: '#000000',
@@ -324,7 +329,7 @@ export default class MenuScene extends Phaser.Scene {
 
     // Subtitle
     const subtitle = this.add.text(width / 2, 140, '150 FLOORS CHALLENGE', {
-      fontSize: '28px',
+      fontSize: `${Math.round(Math.min(28, width * 0.055))}px`,
       color: `#${COLORS.accent2.toString(16).padStart(6, '0')}`,
       stroke: '#000000',
       strokeThickness: 4,
@@ -591,7 +596,7 @@ export default class MenuScene extends Phaser.Scene {
     }).setOrigin(0.5)
 
     // Responsive slot spacing
-    const slotSpacing = isSmallScreen ? Math.min(180, width / 3.5) : 220
+    const slotSpacing = isSmallScreen ? this.getSaveSlotWidth() + 10 : 220
 
     try {
       // Check if user is authenticated
@@ -627,13 +632,20 @@ export default class MenuScene extends Phaser.Scene {
     }
   }
 
+  /** Three slots must fit side by side, including on a 360px-wide phone. */
+  private getSaveSlotWidth(): number {
+    const { width } = this.scale
+    if (width >= 600) return 200
+    return Math.max(96, Math.min(160, Math.floor((width - 40) / 3) - 10))
+  }
+
   private createSaveSlot(slot: number, x: number, y: number, saveData?: SaveData) {
     const { width } = this.scale
     const isSmallScreen = width < 600
     const container = this.add.container(x, y)
 
     // Slot background - responsive sizing
-    const slotWidth = isSmallScreen ? 160 : 200
+    const slotWidth = this.getSaveSlotWidth()
     const slotHeight = isSmallScreen ? 90 : 110
     const bg = this.add.rectangle(0, 0, slotWidth, slotHeight, COLORS.panel, 0.9)
     bg.setStrokeStyle(2, COLORS.accent, 0.5)
@@ -744,7 +756,7 @@ export default class MenuScene extends Phaser.Scene {
     } else {
       // Empty slot - New Game
       const newGameText = this.add.text(0, 0, 'NEW GAME', {
-        fontSize: '20px',
+        fontSize: slotWidth < 130 ? '15px' : '20px',
         fontStyle: 'bold',
         color: `#${COLORS.highlight.toString(16).padStart(6, '0')}`,
       }).setOrigin(0.5)

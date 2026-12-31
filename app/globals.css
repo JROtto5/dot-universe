@@ -36,6 +36,11 @@ canvas {
   font-size: 14px;
 }
 
+/* On the menu only the nav and guest badge show; the run HUD appears once a run starts */
+#hud.on-menu > :not(#hub-btn):not(#guest-badge) {
+  display: none;
+}
+
 /* Hub Button */
 #hub-btn {
   position: absolute;
@@ -89,6 +94,38 @@ canvas {
 #guest-badge span {
   color: #00d9ff;
   font-weight: 600;
+}
+
+/* Menu: keep the nav off the DOT SLAYER title. Home sits bottom-left, the guest badge bottom-right. */
+#hud.on-menu #hub-btn {
+  top: auto;
+  bottom: 14px;
+  left: 14px;
+  transform: none;
+}
+#hud.on-menu #hub-btn:hover {
+  transform: scale(1.05);
+}
+#hud.on-menu #guest-badge {
+  top: auto;
+  bottom: 18px;
+  left: auto;
+  right: 14px;
+  transform: none;
+}
+/* Phones: the full sentence would cover the save slots, so the badge shrinks to a short link */
+@media (max-width: 600px) {
+  #hud.on-menu #guest-badge span {
+    display: none;
+  }
+  #hud.on-menu #guest-badge::after {
+    content: 'Sign in';
+    color: #00d9ff;
+  }
+}
+/* In a run the badge would cover the combo readout; the game-over screen carries the sign-in nudge instead */
+#hud.in-run #guest-badge {
+  display: none;
 }
 
 /* Stats Display */
@@ -383,3 +420,10 @@ canvas {
 .mastery-expert { color: #9b59b6; }
 .mastery-master { color: #f39c12; }
 .mastery-grandmaster { color: #ff0266; text-shadow: 0 0 10px rgba(255, 2, 102, 0.5); }
+
+/* Keyboard/mouse hints mean nothing on a touch screen */
+@media (pointer: coarse) {
+  #controls {
+    display: none;
+  }
+}
