@@ -238,6 +238,9 @@ export default class GameSceneV3 extends Phaser.Scene {
     // Reset game over state on scene restart
     this.isGameOver = false
 
+    // Tell the React HUD a run is on screen (it stays hidden on the menu)
+    this.emitGameEvent('scene', 'game')
+
     // Load UI settings from localStorage
     this.loadUISettings()
 
